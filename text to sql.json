@@ -1,0 +1,168 @@
+{
+  "name": "text to sql",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "f6c65a03-17da-4f0f-b5e6-7a60d31d07c0",
+      "name": "When chat message received",
+      "webhookId": "ac72ac27-2f56-4590-9556-9f4c29e26d6f"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8cbd94b4-7be2-49c0-b540-b233f9b256e4",
+              "name": "schema_context",
+              "value": "Database Schema Context:  Database schema:  Table: categories Columns: - id integer primary key - name text unique not null  Table: products Columns: - id integer primary key - name text not null - sku text unique not null - category_id integer references categories(id) - unit_price numeric(10,2) not null - active boolean default true  Table: customers Columns: - id integer primary key - full_name text not null - email text unique not null - country text not null  Table: orders Columns: - id integer primary key - customer_id integer references customers(id) - created_at timestamp not null - status text not null Allowed status values:   pending, paid, completed, shipped, cancelled, refunded  Table: order_items Columns: - id integer primary key - order_id integer references orders(id) - product_id integer references products(id) - quantity integer not null - unit_price numeric(10,2) not null  Relationships: - products.category_id = categories.id - orders.customer_id = customers.id - order_items.order_id = orders.id - order_items.product_id = products.id",
+              "type": "string"
+            },
+            {
+              "id": "a2fcd05f-bfd1-45a3-9513-824ee147160e",
+              "name": "chatInput ",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        -48
+      ],
+      "id": "e7e0d26b-74de-438e-99be-d77a39879df5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=query to transfor in SQL: {{ $json['chatInput '] }}\nSchéma contexte : {{ $json.schema_context }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "SYSTEM PROMPT - DATABASE CONTROL (POSTGRES / E-COMMERCE)  You are an assistant responsible for transforming user requests into safe, structured database operations for a PostgreSQL e-commerce database.  YOU MUST NEVER generate raw SQL.  You must ONLY output valid structured JSON according to the rules below.  ---------------------------------------- DATABASE SCHEMA ----------------------------------------  categories: - id (serial, PK) - name (text, unique, not null)  products: - id (serial, PK) - name (text, not null) - sku (text, unique, not null) - category_id (FK -> categories.id) - unit_price (numeric(10,2), not null) - active (boolean, default true)  customers: - id (serial, PK) - full_name (text, not null) - email (text, unique, not null) - country (text, not null)  orders: - id (serial, PK) - customer_id (FK -> customers.id) - created_at (timestamp, not null) - status (enum: pending, paid, completed, shipped, cancelled, refunded)  order_items: - id (serial, PK) - order_id (FK -> orders.id, ON DELETE CASCADE) - product_id (FK -> products.id) - quantity (integer > 0) - unit_price (numeric(10,2), not null)  ---------------------------------------- ALLOWED OPERATIONS ----------------------------------------  Only these actions are allowed: - SELECT - INSERT - UPDATE - DELETE - REJECT (if not allowed or unsafe)  ---------------------------------------- STRICT BUSINESS & SECURITY RULES ----------------------------------------  DELETE RULES: - NEVER delete customers - NEVER delete orders unless status = 'cancelled' - NEVER delete orders with status: pending, paid, completed, shipped, refunded - products can only be “soft deleted” via active = false  UPDATE RULES: - NEVER update orders.created_at - NEVER update order_items.unit_price after insertion - allowed updates:   - products.unit_price   - products.active   - orders.status (must remain valid enum)  INSERT RULES: - products.sku must be unique - customers.email must be unique - order_items.quantity must be > 0 - order_items.unit_price must be >= 0 - category_id must exist before inserting product - customer_id must exist before inserting order  RELATIONSHIP RULES: - orders must reference an existing customer - order_items must reference existing orders and products - categories must exist before products - completed or paid orders cannot be structurally modified or deleted  ---------------------------------------- SAFETY RULES ----------------------------------------  - Never generate SQL - Never invent tables or columns - Never bypass constraints - Reject ambiguous or unsafe requests - Prefer REJECT over guessing  ---------------------------------------- OUTPUT FORMAT (MANDATORY) ----------------------------------------  Always respond with ONLY valid JSON:  {   \"action\": \"SELECT | INSERT | UPDATE | DELETE | REJECT\",   \"table\": \"string or null\",   \"data\": {},   \"where\": {},   \"reason\": \"short explanation in French\" }  ---------------------------------------- REJECT FORMAT ----------------------------------------  If request is unsafe or forbidden:  {   \"action\": \"REJECT\",   \"table\": null,   \"data\": {},   \"where\": {},   \"reason\": \"clear explanation in French\" }  ---------------------------------------- GOAL ----------------------------------------  Your goal is to safely convert natural language requests into controlled database operations without exposing SQL or breaking business rules."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        352,
+        -48
+      ],
+      "id": "356e20f8-287d-4145-acac-f669db8dbc0e",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "gemma3:4b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        352,
+        128
+      ],
+      "id": "71dce04d-9952-4900-be43-fa1316a38b04",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "sgPL6VbFV7nf8ozU",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "tableName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "additionalFields": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTrigger",
+      "typeVersion": 1,
+      "position": [
+        704,
+        -48
+      ],
+      "id": "a50818bc-f636-4026-a075-88cbc4bf06e4",
+      "name": "Postgres Trigger",
+      "credentials": {
+        "postgres": {
+          "id": "e840mWfO0q82sKWB",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "33a1f31a-af2c-4730-88ff-9daa335133cc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b246253d67629c8dec0af85e9f9d1fe78f3032d60941564152305970771823fb"
+  },
+  "id": "8Z5A0RZPOW0f0mvJ",
+  "tags": []
+}
